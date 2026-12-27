@@ -6,6 +6,9 @@ dist/
 build/
 coverage/
 
+# Generated Prisma client
+server/src/generated/
+
 # Environment files (never commit secrets)
 .env
 .env.*

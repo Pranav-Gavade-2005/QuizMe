@@ -1,0 +1,103 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Difficulty {
+  EASY
+  MEDIUM
+  HARD
+}
+
+enum QuizStatus {
+  GENERATING
+  READY
+  FAILED
+}
+
+enum RoomStatus {
+  LOBBY
+  IN_PROGRESS
+  FINISHED
+}
+
+model Quiz {
+  id            String     @id @default(uuid()) @db.Uuid
+  hostId        String     @db.Uuid // guest id now, user id later
+  name          String     @db.VarChar(60)
+  topic         String     @db.VarChar(120)
+  difficulty    Difficulty
+  questionCount Int
+  status        QuizStatus @default(GENERATING)
+  createdAt     DateTime   @default(now()) @db.Timestamptz(3)
+  questions     Question[]
+  rooms         Room[]
+
+  @@index([hostId, createdAt])
+}
+
+model Question {
+  id           String   @id @default(uuid()) @db.Uuid
+  quizId       String   @db.Uuid
+  position     Int
+  text         String
+  options      String[] // exactly 4 (enforced by CHECK constraint in migration)
+  correctIndex Int      @db.SmallInt // 0..3 (enforced by CHECK constraint in migration)
+  quiz         Quiz     @relation(fields: [quizId], references: [id], onDelete: Cascade)
+  answers      Answer[]
+
+  @@unique([quizId, position])
+}
+
+model Room {
+  id          String     @id @default(uuid()) @db.Uuid
+  code        String     @unique @db.Char(6)
+  quizId      String     @db.Uuid
+  hostId      String     @db.Uuid
+  hostName    String     @db.VarChar(30)
+  status      RoomStatus @default(LOBBY)
+  maxPlayers  Int        @default(25)
+  playerCount Int        @default(0)
+  durationSec Int
+  startedAt   DateTime?  @db.Timestamptz(3)
+  endsAt      DateTime?  @db.Timestamptz(3)
+  finishedAt  DateTime?  @db.Timestamptz(3)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  quiz        Quiz       @relation(fields: [quizId], references: [id])
+  players     Player[]
+}
+
+model Player {
+  id            String    @id @default(uuid()) @db.Uuid
+  roomId        String    @db.Uuid
+  userId        String    @db.Uuid
+  name          String    @db.VarChar(30)
+  playerNumber  Int
+  score         Int       @default(0)
+  answeredCount Int       @default(0)
+  timeMs        Int? // start -> latest accepted answer
+  finishedAt    DateTime? @db.Timestamptz(3)
+  joinedAt      DateTime  @default(now()) @db.Timestamptz(3)
+  room          Room      @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  answers       Answer[]
+
+  @@unique([roomId, userId])
+  @@unique([roomId, playerNumber])
+  @@index([roomId, score(sort: Desc), timeMs])
+}
+
+model Answer {
+  playerId      String   @db.Uuid
+  questionId    String   @db.Uuid
+  selectedIndex Int      @db.SmallInt // 0..3 (enforced by CHECK constraint in migration)
+  isCorrect     Boolean
+  answeredAt    DateTime @db.Timestamptz(3)
+  player        Player   @relation(fields: [playerId], references: [id], onDelete: Cascade)
+  question      Question @relation(fields: [questionId], references: [id])
+
+  @@id([playerId, questionId])
+}
