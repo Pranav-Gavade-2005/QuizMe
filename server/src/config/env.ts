@@ -8,6 +8,7 @@ const envSchema = z.object({
   CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
   DATABASE_URL: z.url(),
   TEST_DATABASE_URL: z.url().optional(),
+  JWT_SECRET: z.string().min(16),
 });
 
 const parsed = envSchema.safeParse(process.env);

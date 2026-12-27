@@ -7,6 +7,7 @@ export default defineConfig({
     env: {
       NODE_ENV: 'test',
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? 'postgresql://test:test@localhost:5432/quizme_test',
+      JWT_SECRET: 'test-jwt-secret-key-for-vitest',
     },
   },
 });

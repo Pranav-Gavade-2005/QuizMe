@@ -1,9 +1,10 @@
-import express, { response, type Request, type Response } from 'express';
+import express, { type Request, type Response } from 'express';
 import helmet from 'helmet';
 import { pinoHttp } from 'pino-http';
 import { logger } from './lib/logger.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { sessionRouter } from './modules/session/session.routes.js';
 
 export const app = express();
 
@@ -24,6 +25,8 @@ app.get('/api/health', (_req: Request, res: Response) => {
     uptimeSec: Math.round(process.uptime()),
   });
 });
+
+app.use('/api/session', sessionRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
