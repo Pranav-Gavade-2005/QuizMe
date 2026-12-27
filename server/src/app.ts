@@ -4,6 +4,7 @@ import { pinoHttp } from 'pino-http';
 import { logger } from './lib/logger.js';
 import { corsMiddleware } from './middleware/cors.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { roomsRouter } from './modules/rooms/rooms.routes.js';
 import { sessionRouter } from './modules/session/session.routes.js';
 
 export const app = express();
@@ -27,6 +28,7 @@ app.get('/api/health', (_req: Request, res: Response) => {
 });
 
 app.use('/api/session', sessionRouter);
+app.use('/api/rooms', roomsRouter);
 
 app.use(notFoundHandler);
 app.use(errorHandler);
