@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint';
 export default defineConfig([
   globalIgnores(['dist', 'node_modules', 'src/generated']),
   {
-    files: ['src/**/*.ts', 'prisma/**/*.ts', 'prisma.config.ts'],
+    files: ['src/**/*.ts', 'prisma/**/*.ts', 'tests/**/*.ts', 'prisma.config.ts', 'vitest.config.ts'],
     extends: [js.configs.recommended, tseslint.configs.recommended],
     languageOptions: {
       ecmaVersion: 2023,

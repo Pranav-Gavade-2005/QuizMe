@@ -4,18 +4,10 @@ import { z } from 'zod';
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).optional(),
   CLIENT_ORIGIN: z.url().default('http://localhost:5173'),
-  DATABASE_URL: z.url().refine(
-    (val) => val.startsWith('postgresql://') || val.startsWith('postgres://'),
-    'DATABASE_URL must start with postgresql:// or postgres://',
-  ),
-  TEST_DATABASE_URL: z
-    .url()
-    .refine(
-      (val) => val.startsWith('postgresql://') || val.startsWith('postgres://'),
-      'TEST_DATABASE_URL must start with postgresql:// or postgres://',
-    )
-    .optional(),
+  DATABASE_URL: z.url(),
+  TEST_DATABASE_URL: z.url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -26,5 +18,10 @@ if (!parsed.success) {
   process.exit(1);
 }
 
-export const env = parsed.data;
+export const env = {
+  ...parsed.data,
+  LOG_LEVEL:
+    parsed.data.LOG_LEVEL ?? (parsed.data.NODE_ENV === 'test' ? 'silent' : 'info'),
+};
+
 export type Env = typeof env;

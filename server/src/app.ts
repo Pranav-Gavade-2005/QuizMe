@@ -1,8 +1,20 @@
-import express, { type Request, type Response } from 'express';
+import express, { response, type Request, type Response } from 'express';
+import helmet from 'helmet';
+import { pinoHttp } from 'pino-http';
+import { logger } from './lib/logger.js';
+import { corsMiddleware } from './middleware/cors.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 
 export const app = express();
 
+app.use(helmet());
+app.use(corsMiddleware);
+app.use(pinoHttp({ logger }));
 app.use(express.json());
+
+app.get('/', (req: Request, res: Response) => {
+    res.send("<h1>Hi!, This is QuizMe Backend Endpoint</h1>");
+})
 
 app.get('/api/health', (_req: Request, res: Response) => {
   res.json({
@@ -12,3 +24,6 @@ app.get('/api/health', (_req: Request, res: Response) => {
     uptimeSec: Math.round(process.uptime()),
   });
 });
+
+app.use(notFoundHandler);
+app.use(errorHandler);
