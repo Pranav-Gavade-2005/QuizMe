@@ -1,5 +1,10 @@
 import request from 'supertest';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+vi.mock('../src/jobs/quizGeneration.job.js', () => ({
+  enqueueQuizGeneration: vi.fn().mockResolvedValue(undefined),
+}));
+
 import { app } from '../src/app.js';
 import { prisma } from '../src/lib/prisma.js';
 

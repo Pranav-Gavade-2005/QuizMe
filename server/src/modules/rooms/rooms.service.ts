@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { enqueueQuizGeneration } from '../../jobs/quizGeneration.job.js';
 import { AppError } from '../../lib/errors.js';
 import { prisma } from '../../lib/prisma.js';
 import { Prisma } from '../../generated/prisma/client.js';
@@ -19,33 +20,25 @@ function isUniqueError(err: unknown): boolean {
 }
 
 export async function createRoom(hostId: string, input: CreateRoomInput): Promise<{ code: string }> {
-  const stubQuestions = Array.from({ length: input.questionCount }, (_, index) => ({
-    position: index,
-    text: `Sample question ${index + 1} about ${input.topic}?`,
-    options: ['Option A', 'Option B', 'Option C', 'Option D'],
-    correctIndex: 0,
-  }));
-
   for (let attempt = 0; attempt < 5; attempt += 1) {
     const code = generateRoomCode();
     try {
-      await prisma.$transaction(async (tx) => {
-        const quiz = await tx.quiz.create({
+      const quiz = await prisma.$transaction(async (tx) => {
+        const createdQuiz = await tx.quiz.create({
           data: {
             hostId,
             name: input.quizName,
             topic: input.topic,
             difficulty: input.difficulty,
             questionCount: input.questionCount,
-            status: 'READY',
-            questions: { create: stubQuestions },
+            status: 'GENERATING',
           },
         });
 
         await tx.room.create({
           data: {
             code,
-            quizId: quiz.id,
+            quizId: createdQuiz.id,
             hostId,
             hostName: input.hostName,
             status: 'LOBBY',
@@ -53,8 +46,11 @@ export async function createRoom(hostId: string, input: CreateRoomInput): Promis
             durationSec: input.questionCount * 30,
           },
         });
+
+        return createdQuiz;
       });
 
+      await enqueueQuizGeneration(quiz.id);
       return { code };
     } catch (err) {
       if (isUniqueError(err)) continue;
@@ -63,6 +59,38 @@ export async function createRoom(hostId: string, input: CreateRoomInput): Promis
   }
 
   throw new AppError(500, 'CODE_GENERATION_FAILED', 'Could not generate a unique room code.');
+}
+
+export async function retryQuizGeneration(
+  hostId: string,
+  code: string,
+): Promise<{ code: string; status: 'GENERATING' }> {
+  const normalizedCode = code.toUpperCase();
+
+  const room = await prisma.room.findUnique({
+    where: { code: normalizedCode },
+    select: { hostId: true, quizId: true, quiz: { select: { status: true } } },
+  });
+
+  if (!room) {
+    throw new AppError(404, 'ROOM_NOT_FOUND', 'Room not found.');
+  }
+
+  if (room.hostId !== hostId) {
+    throw new AppError(403, 'FORBIDDEN', 'Only the host can retry generation.');
+  }
+
+  const updated = await prisma.quiz.updateMany({
+    where: { id: room.quizId, status: 'FAILED' },
+    data: { status: 'GENERATING' },
+  });
+
+  if (updated.count === 0) {
+    throw new AppError(409, 'INVALID_STATE', 'Quiz can only be retried after failure.');
+  }
+
+  await enqueueQuizGeneration(room.quizId);
+  return { code: normalizedCode, status: 'GENERATING' };
 }
 
 export async function joinRoom(

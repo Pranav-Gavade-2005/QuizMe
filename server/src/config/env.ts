@@ -9,6 +9,9 @@ const envSchema = z.object({
   DATABASE_URL: z.url(),
   TEST_DATABASE_URL: z.url().optional(),
   JWT_SECRET: z.string().min(16),
+  REDIS_URL: z.url().default('redis://localhost:6379'),
+  GEMINI_API_KEY: z.string().default(''),
+  GEMINI_MODEL: z.string().min(1).default('gemini-3.5-flash-lite'),
 });
 
 const parsed = envSchema.safeParse(process.env);
